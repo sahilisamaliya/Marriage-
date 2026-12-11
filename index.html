@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>લગ્ન કંકોત્રી - નામ સાથે PDF</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Gujarati:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  body{font-family:'Noto Sans Gujarati',sans-serif;max-width:900px;margin:20px auto;padding:0 16px;background:#fff8f0;color:#4a0d12}
+  h1{font-size:22px}
+  .box{background:#fff;border:1px solid #e3c9b5;border-radius:10px;padding:14px 16px;margin-bottom:14px}
+  label{display:block;margin:8px 0 4px;font-weight:600}
+  input[type=number]{width:90px;padding:4px}
+  .row{display:flex;gap:18px;flex-wrap:wrap}
+  button{background:#7a1020;color:#fff;border:0;padding:10px 16px;border-radius:8px;font-size:15px;cursor:pointer;margin:6px 6px 0 0;font-family:inherit}
+  button:disabled{opacity:.5}
+  button.alt{background:#b5651d}
+  #log{white-space:pre-wrap;font-size:13px;max-height:200px;overflow:auto;background:#fafafa;padding:8px;border-radius:6px}
+  iframe{width:100%;height:600px;border:1px solid #ccc;margin-top:10px;display:none}
+  progress{width:100%}
+</style>
+</head>
+<body>
+<h1>લગ્ન કંકોત્રી – દરેક નામની અલગ PDF</h1>
+
+<div class="box">
+  <label>1) Excel ફાઇલ (પહેલા કોલમમાં નામ)</label>
+  <input type="file" id="xlsFile" accept=".xlsx,.xls,.csv">
+  <div id="xlsStatus" style="font-size:13px;margin-top:4px"></div>
+  <div class="row">
+    <div><label>Sheet (પેજ)</label><select id="sheetSel" style="padding:4px;min-width:180px"></select></div>
+    <div><label>નામનો Column (A, B, C…)</label><input type="text" id="colSel" value="A" style="width:70px;padding:4px;text-transform:uppercase"></div>
+    <div><label>મોબાઇલ નંબરનો Column</label><input type="text" id="phoneCol" value="B" style="width:70px;padding:4px;text-transform:uppercase"></div>
+    <div><label>દેશ કોડ</label><input type="text" id="cc" value="91" style="width:60px;padding:4px"></div>
+    <div><label>કઈ Row થી શરૂ</label><input type="number" id="rowStart" value="1" min="1"></div>
+    <div><label>કઈ Row સુધી (ખાલી = છેલ્લી)</label><input type="number" id="rowEnd" min="1"></div>
+  </div>
+  <div id="namePreview" style="font-size:13px;margin-top:8px;background:#fff3e6;padding:8px;border-radius:6px;display:none"></div>
+
+  <label>2) કંકોત્રી PDF</label>
+  <input type="file" id="pdfFile" accept=".pdf">
+</div>
+
+<div class="box">
+  <b>નામની જગ્યા (પેજ 1 પર, ટકાવારીમાં)</b>
+  <div class="row">
+    <div><label>ડાબેથી શરૂઆત %</label><input type="number" id="left" value="22" step="0.5"></div>
+    <div><label>જમણી સીમા %</label><input type="number" id="right" value="84" step="0.5"></div>
+    <div><label>ઉપરથી લાઇન %</label><input type="number" id="top" value="51.2" step="0.1"></div>
+    <div><label>ફોન્ટ સાઇઝ (pt)</label><input type="number" id="fsize" value="22" step="1"></div>
+    <div><label>કલર</label><input type="color" id="color" value="#6b0f1a"></div>
+  </div>
+  <label>ફોન્ટ ફાઇલ (.ttf / .otf / .woff) – ખાલી રાખો તો Noto Sans Gujarati વપરાશે</label>
+  <input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2">
+  <div id="fontStatus" style="font-size:13px;margin-top:4px"></div>
+  <label><input type="radio" name="align" value="left" checked> ડાબે થી શરૂ</label>
+  <label><input type="radio" name="align" value="center"> વચ્ચે (center)</label>
+  <button class="alt" id="previewBtn">પ્રથમ નામનું Preview</button>
+  <iframe id="preview"></iframe>
+</div>
+
+<div class="box">
+  <button id="folderBtn">📁 ફોલ્ડર પસંદ કરી PDF સેવ કરો</button>
+  <button id="zipBtn" class="alt">📦 ZIP તરીકે ડાઉનલોડ</button>
+  <progress id="prog" value="0" max="1"></progress>
+  <div id="log"></div>
+</div>
+
+<div class="box">
+  <b>WhatsApp પર મોકલવા માટે</b>
+  <label>મેસેજ ({name} લખશો તો ત્યાં તે વ્યક્તિનું નામ આવશે)</label>
+  <textarea id="msg" rows="4" style="width:100%;font-family:inherit;padding:6px">જય શ્રી કૃષ્ણ {name},
+અમારા ઘરે લગ્ન પ્રસંગે આપને હાર્દિક નિમંત્રણ છે. કંકોત્રી સાથે મોકલી છે. આપની હાજરી અમારા માટે આનંદની વાત હશે.
+- ઈસામલીયા પરિવાર</textarea>
+  <div style="font-size:13px;margin-top:6px"><b>📤 PDF + મેસેજ મોકલો</b> દબાવતા PDF અને મેસેજ સાથે શેર મેનુ ખુલશે (મોબાઇલમાં શ્રેષ્ઠ). ત્યાં WhatsApp પસંદ કરી તે વ્યક્તિની ચેટ પસંદ કરો. અથવા જૂની રીતે: પહેલા <b>📄 PDF</b> દબાવી તે નામની PDF ડાઉનલોડ કરો, પછી <b>💬 WhatsApp</b> દબાવો. ચેટ ખુલશે, ત્યાં PDF એટેચ (📎) કરીને Send કરો.</div>
+  <div style="max-height:420px;overflow:auto;margin-top:8px">
+    <table id="contactTbl" style="width:100%;border-collapse:collapse;font-size:14px"></table>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const log = m => { $('log').textContent += m + '\n'; $('log').scrollTop = 1e9; };
+
+let names = [], pdfBytes = null;
+
+let wb = null;
+$('xlsFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    wb = XLSX.read(await f.arrayBuffer(), {type:'array'});
+  } catch (err) { alert('Excel વાંચી ન શકાયું: ' + err.message); return; }
+  const sel = $('sheetSel');
+  sel.innerHTML = '';
+  let firstFilled = -1;
+  wb.SheetNames.forEach((n, i) => {
+    const ws = wb.Sheets[n];
+    const cnt = ws && ws['!ref'] ? XLSX.utils.decode_range(ws['!ref']).e.r + 1 : 0;
+    const hidden = wb.Workbook?.Sheets?.[i]?.Hidden ? ' (hidden)' : '';
+    const o = document.createElement('option');
+    o.value = i; o.textContent = `${n}${hidden} — ${cnt} હરોળ`;
+    sel.appendChild(o);
+    if (firstFilled < 0 && cnt > 0) firstFilled = i;
+  });
+  sel.value = firstFilled >= 0 ? firstFilled : 0;
+  $('xlsStatus').textContent = `✔ ${f.name} — Sheets: ` + wb.SheetNames.join(' | ');
+  e.target.value = '';   // એ જ ફાઇલ ફેરફાર પછી ફરી પસંદ કરી શકાય તે માટે
+  loadNames();
+});
+['sheetSel','colSel','phoneCol','cc','rowStart','rowEnd'].forEach(id => { $(id).addEventListener('input', loadNames); $(id).addEventListener('change', loadNames); });
+
+let contacts = [];
+function colIndex(txt){
+  txt = txt.trim().toUpperCase();
+  return /^[A-Z]+$/.test(txt) ? XLSX.utils.decode_col(txt) : (parseInt(txt)||1) - 1;
+}
+function cleanPhone(v){
+  let d = String(v ?? '').replace(/\D/g,'');
+  if (!d) return '';
+  const cc = $('cc').value.replace(/\D/g,'');
+  if (d.length === 10 && cc) d = cc + d;          // 10 આંકડા હોય તો દેશ કોડ ઉમેરશે
+  else if (d.length === 11 && d[0] === '0') d = cc + d.slice(1);
+  return d;
+}
+function loadNames(){
+  if(!wb) return;
+  const ws = wb.Sheets[wb.SheetNames[+$('sheetSel').value || 0]];
+  const rows = XLSX.utils.sheet_to_json(ws, {header:1, blankrows:true, defval:''});
+  const nc = colIndex($('colSel').value), pc = colIndex($('phoneCol').value);
+  const start = Math.max(1, +$('rowStart').value || 1);
+  const end = +$('rowEnd').value || rows.length;
+  contacts = [];
+  for (let r = start; r <= Math.min(end, rows.length); r++){
+    const name = (rows[r-1]?.[nc] ?? '').toString().trim();
+    if (!name) continue;
+    contacts.push({ name, phone: cleanPhone(rows[r-1]?.[pc]), row: r });
+  }
+  names = contacts.map(c => c.name);
+  contacts.forEach((c,i) => c.file = safeName(c.name, i));
+  const noPhone = contacts.filter(c => !c.phone).length;
+  const pv = $('namePreview');
+  pv.style.display = 'block';
+  pv.innerHTML = `<b>કુલ નામ: ${names.length}</b>` + (noPhone ? ` &nbsp; <span style="color:#b00">(${noPhone} ના નંબર નથી)</span>` : '') +
+    '<br>પહેલા નામ: ' + (names.slice(0,5).join(' | ') || '— કંઈ મળ્યું નહિ —') +
+    (names.length > 5 ? `<br>છેલ્લું નામ: ${names[names.length-1]}` : '') +
+    (contacts[0] ? `<br>પહેલો નંબર: ${contacts[0].phone || '—'}` : '');
+  renderContacts();
+}
+function renderContacts(){
+  const t = $('contactTbl');
+  t.innerHTML = '<tr style="background:#f3e3d3"><th style="text-align:left;padding:4px">#</th><th style="text-align:left">નામ</th><th style="text-align:left">નંબર</th><th></th></tr>';
+  contacts.forEach((c,i) => {
+    const tr = document.createElement('tr');
+    tr.style.borderTop = '1px solid #eee';
+    tr.innerHTML = `<td style="padding:4px">${i+1}</td><td>${c.name.replace(/</g,'&lt;')}</td><td>${c.phone || '<span style="color:#b00">નંબર નથી</span>'}</td><td style="white-space:nowrap"></td>`;
+    const td = tr.lastChild;
+    const b1 = document.createElement('button'); b1.textContent = '📄 PDF'; b1.className = 'alt';
+    b1.onclick = () => downloadOne(i, b1);
+    const b2 = document.createElement('button'); b2.textContent = '💬 WhatsApp';
+    b2.disabled = !c.phone;
+    b2.onclick = () => openWhatsApp(i, b2, tr);
+    const b3 = document.createElement('button'); b3.textContent = '📤 PDF + મેસેજ મોકલો';
+    b3.onclick = () => shareOne(i, b3, tr);
+    td.append(b3, b1, b2);
+    t.appendChild(tr);
+  });
+}
+async function downloadOne(i, btn){
+  if(!pdfBytes){ alert('પહેલા કંકોત્રી PDF પસંદ કરો'); return; }
+  await document.fonts.load('700 30px "Noto Sans Gujarati"');
+  const out = await makePdf(contacts[i].name);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([out], {type:'application/pdf'}));
+  a.download = contacts[i].file; a.click();
+  btn.textContent = '📄 ✔';
+}
+// PDF અગાઉથી બનાવી cache કરીએ છીએ, કારણ કે navigator.share() ક્લિક પછી તરત (await વગર) બોલાવવું પડે
+const fileCache = {};
+function sig(name){
+  return [name, pdfBytes?.length, $('left').value, $('right').value, $('top').value, $('fsize').value,
+          $('color').value, document.querySelector('input[name=align]:checked').value, customFontLoaded].join('|');
+}
+async function prepareFile(i){
+  const c = contacts[i], key = sig(c.name);
+  if (fileCache[i]?.key === key) return fileCache[i].file;
+  await document.fonts.load('700 30px "Noto Sans Gujarati"');
+  const out = await makePdf(c.name);
+  const file = new File([out], c.file, {type:'application/pdf'});
+  fileCache[i] = { key, file };
+  return file;
+}
+async function prefetchNext(i){
+  for (let k = i+1; k <= i+2 && k < contacts.length; k++) { try { await prepareFile(k); } catch(e){} }
+}
+async function shareOne(i, btn, tr){
+  if(!pdfBytes){ alert('પહેલા કંકોત્રી PDF પસંદ કરો'); return; }
+  const c = contacts[i];
+  const text = $('msg').value.replace(/\{name\}/g, c.name);
+  const cached = fileCache[i]?.key === sig(c.name) ? fileCache[i].file : null;
+
+  if (!cached) {
+    // પહેલી વાર: PDF તૈયાર કરો, પછી બીજી વાર દબાવતા share થશે
+    const old = btn.textContent;
+    btn.textContent = '⏳ તૈયાર થાય છે…'; btn.disabled = true;
+    try { await prepareFile(i); } catch(e){ alert('PDF બની નહીં: ' + e.message); btn.textContent = old; btn.disabled = false; return; }
+    btn.disabled = false; btn.textContent = '📤 હવે ફરી દબાવો';
+    return;
+  }
+  if (!(navigator.canShare && navigator.canShare({files:[cached]}))) {
+    alert('આ બ્રાઉઝર/ડિવાઇસમાં PDF સીધી શેર થતી નથી. મોબાઇલમાં Chrome/Safari વાપરો, અથવા 📄 PDF + 💬 WhatsApp બટન વાપરો.');
+    return;
+  }
+  try {
+    await navigator.share({ files:[cached], text });   // ક્લિક પછી તરત, કોઈ await પહેલાં નથી
+    btn.textContent = '📤 ✔ મોકલ્યું'; tr.style.background = '#e8f5e9';
+    prefetchNext(i);
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    alert('Share ન થયું (' + e.name + '): ' + e.message + '\n\nજો આ HTML ફાઇલ સીધી ખોલી હોય તો તેને https લિંક પર (Netlify / GitHub Pages) મૂકીને ખોલો.');
+  }
+}
+function openWhatsApp(i, btn, tr){
+  const c = contacts[i];
+  const text = $('msg').value.replace(/\{name\}/g, c.name);
+  window.open('https://wa.me/' + c.phone + '?text=' + encodeURIComponent(text), '_blank');
+  btn.textContent = '💬 ✔ મોકલ્યું'; tr.style.background = '#e8f5e9';
+}
+$('pdfFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  pdfBytes = new Uint8Array(await f.arrayBuffer());
+  log('PDF લોડ થઈ: ' + f.name);
+});
+
+// નામને canvas પર દોરી PNG બનાવે છે (ગુજરાતી જોડાક્ષર બરાબર દેખાય તે માટે)
+const SCALE = 4;
+let customFontLoaded = false;
+$('fontFile').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  if (!f) { customFontLoaded = false; $('fontStatus').textContent = ''; return; }
+  try {
+    const face = new FontFace('CustomGu', await f.arrayBuffer());
+    await face.load();
+    document.fonts.add(face);
+    customFontLoaded = true;
+    $('fontStatus').textContent = '✔ ફોન્ટ લોડ થયો: ' + f.name;
+  } catch (err) {
+    customFontLoaded = false;
+    $('fontStatus').textContent = '✖ ફોન્ટ લોડ ન થયો: ' + err.message;
+  }
+});
+function nameToPng(name, fsPt, maxWidthPt, color){
+  const font = (s) => customFontLoaded
+    ? `400 ${s*SCALE}px "CustomGu", "Noto Sans Gujarati", sans-serif`
+    : `700 ${s*SCALE}px "Noto Sans Gujarati", sans-serif`;
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  let fs = fsPt;
+  ctx.font = font(fs);
+  let w = ctx.measureText(name).width / SCALE;
+  if (w > maxWidthPt){ fs = fs * maxWidthPt / w; ctx.font = font(fs); w = ctx.measureText(name).width / SCALE; }
+  const hPt = fs * 2, basePt = fs * 1.4;
+  c.width = Math.ceil((w + 4) * SCALE);
+  c.height = Math.ceil(hPt * SCALE);
+  const g = c.getContext('2d');
+  g.font = font(fs);
+  g.fillStyle = color;
+  g.textBaseline = 'alphabetic';
+  g.fillText(name, 2*SCALE, basePt * SCALE);
+  return new Promise(res => c.toBlob(async b => res({
+    bytes: new Uint8Array(await b.arrayBuffer()),
+    wPt: c.width / SCALE, hPt, basePt, fs
+  }), 'image/png'));
+}
+
+async function makePdf(name){
+  const { PDFDocument } = PDFLib;
+  const doc = await PDFDocument.load(pdfBytes);
+  const page = doc.getPage(0);
+  const { width: W, height: H } = page.getSize();
+  const L = +$('left').value/100*W, R = +$('right').value/100*W;
+  const baseY = H - (+$('top').value/100)*H;
+  const align = document.querySelector('input[name=align]:checked').value;
+
+  const img = await nameToPng(name, +$('fsize').value, R - L - 4, $('color').value);
+  const png = await doc.embedPng(img.bytes);
+  const x = align === 'center' ? L + (R - L - img.wPt)/2 : L;
+  const y = baseY - (img.hPt - img.basePt);
+  page.drawImage(png, { x, y, width: img.wPt, height: img.hPt });
+  return await doc.save();
+}
+
+const usedNames = {};
+function safeName(n, i){
+  if (i === 0) for (const k in usedNames) delete usedNames[k];
+  let base = n.replace(/[\\/:*?"<>|]/g,'').trim() || 'name';
+  const key = base.toLowerCase();
+  usedNames[key] = (usedNames[key] || 0) + 1;
+  // એક જ નામ બે વાર હોય તો બીજી ફાઇલ પર (2) લાગશે, જેથી ફાઇલ overwrite ન થાય
+  if (usedNames[key] > 1) base += ' (' + usedNames[key] + ')';
+  return base + '.pdf';
+}
+function check(){
+  if(!pdfBytes){ alert('પહેલા PDF પસંદ કરો'); return false; }
+  if(!names.length){ alert('પહેલા Excel પસંદ કરો'); return false; }
+  return true;
+}
+
+$('previewBtn').onclick = async () => {
+  if(!check()) return;
+  await document.fonts.load('700 30px "Noto Sans Gujarati"');
+  const out = await makePdf(names[0]);
+  const url = URL.createObjectURL(new Blob([out], {type:'application/pdf'}));
+  $('preview').style.display = 'block';
+  $('preview').src = url;
+};
+
+$('folderBtn').onclick = async () => {
+  if(!check()) return;
+  if(!window.showDirectoryPicker){ alert('આ બ્રાઉઝર ફોલ્ડર સેવ સપોર્ટ કરતું નથી. Chrome/Edge વાપરો અથવા ZIP બટન વાપરો.'); return; }
+  const dir = await window.showDirectoryPicker({mode:'readwrite'});
+  await document.fonts.load('700 30px "Noto Sans Gujarati"');
+  $('prog').max = names.length; $('prog').value = 0;
+  for (let i=0;i<names.length;i++){
+    const out = await makePdf(names[i]);
+    const fh = await dir.getFileHandle(safeName(names[i], i), {create:true});
+    const w = await fh.createWritable(); await w.write(out); await w.close();
+    $('prog').value = i+1;
+    log(`✔ ${i+1}/${names.length} ${names[i]}`);
+  }
+  log('બધી PDF સેવ થઈ ગઈ!');
+};
+
+$('zipBtn').onclick = async () => {
+  if(!check()) return;
+  await document.fonts.load('700 30px "Noto Sans Gujarati"');
+  const zip = new JSZip(); const folder = zip.folder('કંકોત્રી');
+  $('prog').max = names.length; $('prog').value = 0;
+  for (let i=0;i<names.length;i++){
+    folder.file(safeName(names[i], i), await makePdf(names[i]));
+    $('prog').value = i+1;
+    log(`✔ ${i+1}/${names.length} ${names[i]}`);
+  }
+  const blob = await zip.generateAsync({type:'blob'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'kankotri_pdfs.zip'; a.click();
+  log('ZIP તૈયાર!');
+};
+</script>
+</body>
+</html>
